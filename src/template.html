@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendas Porsche · Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Archivo+Narrow:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f3f1ed;
+    --card: #ffffff;
+    --ink: #121212;
+    --ink-2: #5c5a56;
+    --ink-3: #8f8c86;
+    --line: #e2dfd9;
+    --grid: #eeebe6;
+    --accent: #b3001b;       /* barras: série única */
+    --accent-soft: #e9c7cc;  /* barras fora do filtro */
+    --st-entregue: #0a8f1f;
+    --st-caminho: #257de0;
+    --st-aguardando: #e5a000;
+    --st-cancelada: #dc3c3d;
+    --radius: 10px;
+    --font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --font-num: "Archivo Narrow", "Archivo", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+  header { background: #0e0e0e; color: #f3f1ed; padding: 22px 32px 20px; }
+  header .eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #b9b5ae; }
+  header h1 { margin: 4px 0 2px; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+  header p { margin: 0; color: #b9b5ae; font-size: 13px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 48px; }
+
+  /* Filtros */
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; position: sticky; top: 0; z-index: 5; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+  .filters select { font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink); min-width: 128px; padding: 7px 28px 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: #faf9f7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235c5a56' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center; appearance: none; cursor: pointer; }
+  .filters select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .filters select.active { border-color: var(--ink); background-color: #fff; font-weight: 600; }
+  .filters .spacer { flex: 1; }
+  .filters .count { font-size: 12px; color: var(--ink-2); padding-bottom: 8px; }
+  button.reset { font: inherit; font-size: 13px; border: 1px solid var(--ink); background: var(--ink); color: #fff; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  button.reset:disabled { background: transparent; color: var(--ink-3); border-color: var(--line); cursor: default; }
+
+  /* KPIs */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .kpi .k-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+  .kpi .k-value { font-family: var(--font-num); font-size: 32px; font-weight: 600; letter-spacing: -.01em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .k-sub { font-size: 12px; color: var(--ink-2); }
+
+  /* Cards de pergunta */
+  .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 18px 14px; min-width: 0; }
+  .card.wide { grid-column: 1 / -1; }
+  .q-num { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--accent); text-transform: uppercase; }
+  .card h2 { margin: 2px 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -.005em; }
+  .insight { margin: 0 0 12px; font-size: 13px; color: var(--ink-2); min-height: 19px; }
+  .insight b { color: var(--ink); font-weight: 600; }
+  .hint { font-size: 11.5px; color: var(--ink-3); margin-top: 8px; }
+
+  /* Barras horizontais (Q1/Q2) */
+  .hbars { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .hbars th { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); text-align: right; padding: 0 0 6px 10px; white-space: nowrap; }
+  .hbars th:first-child, .hbars th.barcol { text-align: left; padding-left: 0; }
+  .hbars td { padding: 3px 0 3px 10px; text-align: right; white-space: nowrap; font-size: 13px; color: var(--ink-2); }
+  .hbars td.name { text-align: left; padding-left: 0; color: var(--ink); font-weight: 500; width: 1%; padding-right: 10px; }
+  .hbars td.barcell { width: 100%; padding-left: 0; }
+  .hbars tr.row { cursor: pointer; }
+  .hbars tr.row:hover td.name { text-decoration: underline; text-underline-offset: 3px; }
+  .hbars tr.row.muted .bar { background: var(--accent-soft); }
+  .hbars tr.row.muted td { color: var(--ink-3); }
+  .bartrack { position: relative; height: 22px; display: flex; align-items: center; gap: 8px; }
+  .barwrap { flex: 1; min-width: 0; }
+  .bar { height: 16px; background: var(--accent); border-radius: 0 4px 4px 0; min-width: 2px; transition: width .35s ease; }
+  .bar.other { background: #9b968e; }
+  .barval { flex: none; width: 82px; text-align: right; font-size: 12.5px; color: var(--ink); font-weight: 600; font-family: var(--font-num); }
+  .share { display: inline-block; min-width: 44px; }
+
+  /* Q3: barra segmentada */
+  .seg { display: flex; height: 34px; gap: 2px; margin: 4px 0 14px; }
+  .seg div { height: 100%; transition: flex-grow .35s ease; min-width: 0; cursor: default; }
+  .seg div:first-child { border-radius: 4px 0 0 4px; }
+  .seg div:last-child { border-radius: 0 4px 4px 0; }
+  .st-legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .st-item { border-top: 3px solid; padding-top: 8px; }
+  .st-item .st-name { font-size: 12px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .st-item .st-name svg { flex: none; }
+  .st-item .st-val { font-family: var(--font-num); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .st-item .st-sub { font-size: 12px; color: var(--ink-2); }
+
+  /* Tabela de vendas */
+  details.table-wrap { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 18px; }
+  details.table-wrap summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+  .tscroll { overflow: auto; max-height: 420px; margin-top: 10px; }
+  table.sales { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  table.sales th { position: sticky; top: 0; background: #faf9f7; text-align: left; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); padding: 7px 8px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+  table.sales td { padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  table.sales td.num, table.sales th.num { text-align: right; }
+  .flag { font-size: 11px; color: var(--ink-3); }
+
+  .note { margin-top: 14px; font-size: 12px; color: var(--ink-2); }
+  .empty { padding: 30px 0; text-align: center; color: var(--ink-3); }
+
+  /* Tooltip */
+  .tip { position: fixed; pointer-events: none; background: #121212; color: #f3f1ed; font-size: 12px; padding: 8px 10px; border-radius: 6px; line-height: 1.4; z-index: 20; opacity: 0; transition: opacity .1s; max-width: 240px; }
+  .tip b { color: #fff; }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .st-legend { grid-template-columns: repeat(2, 1fr); }
+    header { padding: 18px 20px; }
+    main { padding: 14px 12px 40px; }
+    .filters { position: static; }
+    .filters select { min-width: 130px; }
+    .hbars .opt { display: none; }
+    .kpi .k-value { font-size: 21px; white-space: nowrap; }
+    .hbars { table-layout: fixed; }
+    .hbars th { white-space: normal; font-size: 10px; vertical-align: bottom; }
+    .hbars th:first-child { width: 78px; }
+    .hbars th:not(:first-child):not(.barcol) { width: 52px; }
+    .hbars td.name { width: auto; overflow: hidden; text-overflow: ellipsis; }
+    .barval { width: 70px; font-size: 12px; }
+    .st-item .st-val { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Desafio DIO · Base sanitizada</div>
+  <h1>Vendas Porsche</h1>
+  <p>100 vendas nos Estados Unidos. Valores em dólar (US$). Filtre ou clique numa barra para recortar.</p>
+</header>
+
+<main>
+  <section class="filters" aria-label="Filtros">
+    <label>Família <select id="f-familia"></select></label>
+    <label>Modelo <select id="f-modelo"></select></label>
+    <label>Estado <select id="f-estado"></select></label>
+    <label>Cidade <select id="f-cidade"></select></label>
+    <label>Ano do modelo <select id="f-ano"></select></label>
+    <label>Pagamento <select id="f-pagamento"></select></label>
+    <div class="spacer"></div>
+    <span class="count" id="count"></span>
+    <button class="reset" id="reset" disabled>Limpar filtros</button>
+  </section>
+
+  <section class="kpis" aria-label="Indicadores">
+    <div class="kpi"><div class="k-label">Vendas</div><div class="k-value" id="k-vendas">–</div><div class="k-sub" id="k-vendas-sub"></div></div>
+    <div class="kpi"><div class="k-label">Receita</div><div class="k-value" id="k-receita">–</div><div class="k-sub" id="k-receita-sub"></div></div>
+    <div class="kpi"><div class="k-label">Ticket médio</div><div class="k-value" id="k-ticket">–</div><div class="k-sub" id="k-ticket-sub"></div></div>
+    <div class="kpi"><div class="k-label">Receita já entregue</div><div class="k-value" id="k-entregue">–</div><div class="k-sub" id="k-entregue-sub"></div></div>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <div class="q-num">Pergunta 1</div>
+      <h2>Qual família de modelos traz mais receita, e é por volume ou por preço?</h2>
+      <p class="insight" id="i-familia"></p>
+      <div id="c-familia"></div>
+      <div class="hint">Compare “% receita” com “% vendas”: quando a receita passa as vendas, o peso vem do preço. Clique numa linha para filtrar.</div>
+    </article>
+
+    <article class="card">
+      <div class="q-num">Pergunta 2</div>
+      <h2>Em quais estados a receita está concentrada?</h2>
+      <p class="insight" id="i-estado"></p>
+      <div id="c-estado"></div>
+      <div class="hint">Mostra os 8 maiores estados; o resto vira “Demais”. Clique num estado para filtrar.</div>
+    </article>
+
+    <article class="card wide">
+      <div class="q-num">Pergunta 3</div>
+      <h2>Quanto da receita vendida ainda não virou carro entregue?</h2>
+      <p class="insight" id="i-status"></p>
+      <div class="seg" id="c-status-bar" role="img" aria-label="Receita por etapa de entrega"></div>
+      <div class="st-legend" id="c-status-legend"></div>
+      <div class="hint">Os 10 status da base foram agrupados em 4 etapas. A caminho = In Transit, Shipped, Awaiting Delivery/Pickup. Aguardando = Pending, Pending Approval/Review, Awaiting Review.</div>
+    </article>
+  </section>
+
+  <details class="table-wrap">
+    <summary>Ver as vendas do recorte (<span id="t-count"></span>)</summary>
+    <div class="tscroll"><table class="sales" id="t-sales"></table></div>
+  </details>
+
+  <p class="note" id="note"></p>
+</main>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+const VENDAS = /*__DADOS__*/[];
+
+// ---------- formatação ----------
+const nf0 = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function usd(v) {
+  if (v >= 1e6) return "US$ " + nf2.format(v / 1e6) + " mi";
+  if (v >= 1e3) return "US$ " + nf1.format(v / 1e3) + " mil";
+  return "US$ " + nf0.format(v);
+}
+const usdFull = v => "US$ " + nf0.format(v);
+const pct = (a, b) => b ? nf0.format(a / b * 100) + "%" : "–";
+const soma = arr => arr.reduce((s, v) => s + v.preco, 0);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- filtros ----------
+const FILTROS = [
+  { key: "familia", el: "f-familia", todos: "Todas" },
+  { key: "modelo", el: "f-modelo", todos: "Todos", depende: "familia" },
+  { key: "estado", el: "f-estado", todos: "Todos" },
+  { key: "cidade", el: "f-cidade", todos: "Todas", depende: "estado" },
+  { key: "ano", el: "f-ano", todos: "Todos" },
+  { key: "pagamento", el: "f-pagamento", todos: "Todos" },
+];
+const estado = Object.fromEntries(FILTROS.map(f => [f.key, ""]));
+
+// ignorar: filtros que um gráfico deixa de aplicar para mostrar todas as categorias
+function passa(v, ...ignorar) {
+  return FILTROS.every(f => ignorar.includes(f.key) || !estado[f.key] || String(v[f.key]) === estado[f.key]);
+}
+
+function montarOpcoes() {
+  FILTROS.forEach(f => {
+    const sel = document.getElementById(f.el);
+    // opções = valores presentes no filtro "pai" (modelo depende de família, cidade de estado)
+    const base = f.depende && estado[f.depende] ? VENDAS.filter(v => String(v[f.depende]) === estado[f.depende]) : VENDAS;
+    let vals = [...new Set(base.map(v => String(v[f.key])))];
+    vals.sort((a, b) => f.key === "ano" ? b - a : a.localeCompare(b, "pt-BR", { numeric: true }));
+    if (estado[f.key] && !vals.includes(estado[f.key])) estado[f.key] = "";
+    sel.innerHTML = `<option value="">${f.todos}</option>` + vals.map(x => `<option${x === estado[f.key] ? " selected" : ""}>${esc(x)}</option>`).join("");
+    sel.classList.toggle("active", !!estado[f.key]);
+  });
+}
+
+function setFiltro(key, val) {
+  estado[key] = estado[key] === val ? "" : val; // clicar de novo desliga
+  if (key === "familia") estado.modelo = "";
+  if (key === "estado") estado.cidade = "";
+  atualizar();
+}
+
+FILTROS.forEach(f => {
+  document.getElementById(f.el).addEventListener("change", e => {
+    estado[f.key] = e.target.value;
+    if (f.key === "familia") estado.modelo = "";
+    if (f.key === "estado") estado.cidade = "";
+    atualizar();
+  });
+});
+document.getElementById("reset").addEventListener("click", () => {
+  FILTROS.forEach(f => (estado[f.key] = ""));
+  atualizar();
+});
+
+// ---------- tooltip ----------
+const tip = document.getElementById("tip");
+function mostrarTip(e, html) {
+  tip.innerHTML = html;
+  tip.style.opacity = 1;
+  const x = Math.min(e.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  const y = e.clientY + 16 + tip.offsetHeight > window.innerHeight ? e.clientY - tip.offsetHeight - 10 : e.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+function esconderTip() { tip.style.opacity = 0; }
+function ligarTips(root) {
+  root.querySelectorAll("[data-tip]").forEach(el => {
+    el.addEventListener("mousemove", e => mostrarTip(e, el.dataset.tip));
+    el.addEventListener("mouseleave", esconderTip);
+  });
+}
+
+// ---------- agregação ----------
+function agrupar(lista, chave) {
+  const m = new Map();
+  lista.forEach(v => {
+    const k = v[chave];
+    if (!m.has(k)) m.set(k, { nome: k, receita: 0, n: 0 });
+    const g = m.get(k); g.receita += v.preco; g.n += 1;
+  });
+  return [...m.values()].sort((a, b) => b.receita - a.receita);
+}
+
+// ---------- Q1: família ----------
+function desenharFamilia(lista) {
+  // Ignora o próprio filtro de família/modelo para continuar mostrando todas as famílias
+  const ctx = VENDAS.filter(v => passa(v, "familia"));
+  const usar = estado.modelo ? lista : ctx;
+  const grupos = agrupar(usar, "familia");
+  const totR = soma(usar), totN = usar.length;
+  const max = Math.max(...grupos.map(g => g.receita), 1);
+  const el = document.getElementById("c-familia");
+  if (!grupos.length) { el.innerHTML = `<div class="empty">Nenhuma venda neste recorte.</div>`; document.getElementById("i-familia").innerHTML = ""; return; }
+  el.innerHTML = `<table class="hbars"><thead><tr><th>Família</th><th class="barcol">Receita</th><th>% receita</th><th>% vendas</th><th class="opt">Ticket médio</th></tr></thead><tbody>` +
+    grupos.map(g => {
+      const muted = estado.familia && estado.familia !== g.nome;
+      const tipHtml = `<b>${esc(g.nome)}</b><br>Receita: ${usdFull(g.receita)}<br>${g.n} venda${g.n > 1 ? "s" : ""} · ticket ${usd(g.receita / g.n)}`;
+      return `<tr class="row${muted ? " muted" : ""}" data-v="${esc(g.nome)}" data-tip="${esc(tipHtml)}">
+        <td class="name">${esc(g.nome)}</td>
+        <td class="barcell"><div class="bartrack"><div class="barwrap"><div class="bar" style="width:${g.receita / max * 100}%"></div></div><span class="barval">${usd(g.receita)}</span></div></td>
+        <td><span class="share">${pct(g.receita, totR)}</span></td>
+        <td><span class="share">${pct(g.n, totN)}</span></td>
+        <td class="opt">${usd(g.receita / g.n)}</td></tr>`;
+    }).join("") + `</tbody></table>`;
+  el.querySelectorAll("tr.row").forEach(tr => tr.addEventListener("click", () => setFiltro("familia", tr.dataset.v)));
+  ligarTips(el);
+
+  const top = grupos[0];
+  const pr = top.receita / totR, pn = top.n / totN;
+  let txt;
+  if (grupos.length === 1) txt = `<b>${esc(top.nome)}</b>: ${top.n} venda${top.n > 1 ? "s" : ""}, ticket médio de <b>${usd(top.receita / top.n)}</b>.`;
+  else {
+    const motivo = pr > pn + 0.03 ? "o peso vem do <b>preço</b>" : pr < pn - 0.03 ? "o peso vem do <b>volume</b>" : "volume e preço pesam por igual";
+    txt = `<b>${esc(top.nome)}</b> lidera com <b>${pct(top.receita, totR)}</b> da receita e ${pct(top.n, totN)} das vendas: ${motivo}.`;
+    const vol = [...grupos].sort((a, b) => b.n - a.n)[0];
+    if (vol.nome !== top.nome) txt += ` Em volume, quem vende mais é ${esc(vol.nome)} (${vol.n}).`;
+  }
+  document.getElementById("i-familia").innerHTML = txt;
+}
+
+// ---------- Q2: estado ----------
+function desenharEstado() {
+  const usar = VENDAS.filter(v => passa(v, "estado", "cidade"));
+  const filtrada = estado.cidade ? VENDAS.filter(v => passa(v)) : usar;
+  const grupos = agrupar(filtrada, "estado");
+  const totR = soma(filtrada);
+  const el = document.getElementById("c-estado");
+  if (!grupos.length) { el.innerHTML = `<div class="empty">Nenhuma venda neste recorte.</div>`; document.getElementById("i-estado").innerHTML = ""; return; }
+  let linhas = grupos.slice(0, 8);
+  const resto = grupos.slice(8);
+  if (resto.length) linhas.push({ nome: `Demais (${resto.length})`, receita: resto.reduce((s, g) => s + g.receita, 0), n: resto.reduce((s, g) => s + g.n, 0), outro: true, lista: resto.map(g => g.nome).join(", ") });
+  const max = Math.max(...linhas.map(g => g.receita), 1);
+  el.innerHTML = `<table class="hbars"><thead><tr><th>Estado</th><th class="barcol">Receita</th><th>% receita</th><th>Vendas</th></tr></thead><tbody>` +
+    linhas.map(g => {
+      const muted = estado.estado && estado.estado !== g.nome;
+      const tipHtml = g.outro
+        ? `<b>Demais estados</b><br>${esc(g.lista)}<br>Receita: ${usdFull(g.receita)} · ${g.n} vendas`
+        : `<b>${esc(g.nome)}</b><br>Receita: ${usdFull(g.receita)}<br>${g.n} venda${g.n > 1 ? "s" : ""} · ticket ${usd(g.receita / g.n)}`;
+      return `<tr class="row${muted ? " muted" : ""}" ${g.outro ? "" : `data-v="${esc(g.nome)}"`} data-tip="${esc(tipHtml)}" ${g.outro ? 'style="cursor:default"' : ""}>
+        <td class="name">${esc(g.nome)}</td>
+        <td class="barcell"><div class="bartrack"><div class="barwrap"><div class="bar${g.outro ? " other" : ""}" style="width:${g.receita / max * 100}%"></div></div><span class="barval">${usd(g.receita)}</span></div></td>
+        <td><span class="share">${pct(g.receita, totR)}</span></td>
+        <td>${g.n}</td></tr>`;
+    }).join("") + `</tbody></table>`;
+  el.querySelectorAll("tr.row[data-v]").forEach(tr => tr.addEventListener("click", () => setFiltro("estado", tr.dataset.v)));
+  ligarTips(el);
+
+  let txt;
+  if (grupos.length === 1) {
+    const g = grupos[0];
+    txt = `<b>${esc(g.nome)}</b>: ${g.n} venda${g.n > 1 ? "s" : ""}, ${usd(g.receita)} em receita.`;
+  } else {
+    const top3 = grupos.slice(0, 3);
+    txt = `<b>${top3.map(g => g.nome).join(", ")}</b> somam <b>${pct(top3.reduce((s, g) => s + g.receita, 0), totR)}</b> da receita, em ${grupos.length} estados com venda.`;
+  }
+  document.getElementById("i-estado").innerHTML = txt;
+}
+
+// ---------- Q3: status ----------
+const ETAPAS = [
+  { nome: "Entregue", cor: "var(--st-entregue)", icone: '<path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { nome: "A caminho", cor: "var(--st-caminho)", icone: '<path d="M2 6h7M6.5 3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+  { nome: "Aguardando aprovação", cor: "var(--st-aguardando)", icone: '<circle cx="6" cy="6" r="4.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 3.6V6l1.6 1.2" fill="none" stroke="currentColor" stroke-width="1.4"/>' },
+  { nome: "Cancelada", cor: "var(--st-cancelada)", icone: '<path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
+];
+function desenharStatus(lista) {
+  const totR = soma(lista);
+  const dados = ETAPAS.map(e => {
+    const l = lista.filter(v => v.status === e.nome);
+    return { ...e, receita: soma(l), n: l.length };
+  });
+  const bar = document.getElementById("c-status-bar");
+  bar.innerHTML = totR ? dados.filter(d => d.receita > 0).map(d =>
+    `<div style="flex-grow:${d.receita};background:${d.cor}" data-tip="${esc(`<b>${d.nome}</b><br>${usdFull(d.receita)} (${pct(d.receita, totR)})<br>${d.n} venda${d.n !== 1 ? "s" : ""}`)}"></div>`).join("") : "";
+  ligarTips(bar);
+  document.getElementById("c-status-legend").innerHTML = dados.map(d => `
+    <div class="st-item" style="border-color:${d.cor}">
+      <div class="st-name"><svg width="12" height="12" viewBox="0 0 12 12" style="color:${d.cor}" aria-hidden="true">${d.icone}</svg>${d.nome}</div>
+      <div class="st-val">${usd(d.receita)}</div>
+      <div class="st-sub">${pct(d.receita, totR)} da receita · ${d.n} venda${d.n !== 1 ? "s" : ""}</div>
+    </div>`).join("");
+  const [ent, cam, agu, can] = dados;
+  const aberto = cam.receita + agu.receita;
+  document.getElementById("i-status").innerHTML = totR
+    ? `Só <b>${pct(ent.receita, totR)}</b> da receita já foi entregue. Há <b>${usd(aberto)}</b> em aberto (${pct(aberto, totR)})` + (agu.n ? `, e ${usd(agu.receita)} disso ainda depende de aprovação.` : ".") + (can.n ? ` ${can.n} venda${can.n > 1 ? "s" : ""} cancelada${can.n > 1 ? "s" : ""}: ${usd(can.receita)} perdidos.` : "")
+    : "";
+}
+
+// ---------- KPIs ----------
+function desenharKpis(lista) {
+  const r = soma(lista), n = lista.length, totalGeral = soma(VENDAS);
+  const ent = soma(lista.filter(v => v.status === "Entregue"));
+  document.getElementById("k-vendas").textContent = nf0.format(n);
+  document.getElementById("k-vendas-sub").textContent = n === VENDAS.length ? "toda a base" : `${pct(n, VENDAS.length)} da base`;
+  document.getElementById("k-receita").textContent = usd(r);
+  document.getElementById("k-receita-sub").textContent = n === VENDAS.length ? "soma dos preços de venda" : `${pct(r, totalGeral)} da receita total`;
+  document.getElementById("k-ticket").textContent = n ? usd(r / n) : "–";
+  const precos = lista.map(v => v.preco);
+  document.getElementById("k-ticket-sub").textContent = n ? `de ${usd(Math.min(...precos))} a ${usd(Math.max(...precos))}` : "";
+  document.getElementById("k-entregue").textContent = r ? pct(ent, r) : "–";
+  document.getElementById("k-entregue-sub").textContent = r ? `${usd(ent)} de ${usd(r)}` : "";
+}
+
+// ---------- tabela ----------
+const COLS = [
+  { k: "id", t: "Venda", num: true },
+  { k: "modelo", t: "Modelo" },
+  { k: "ano", t: "Ano", num: true },
+  { k: "preco", t: "Preço", num: true, f: v => usdFull(v) },
+  { k: "km_milhas", t: "Milhas", num: true, f: v => nf0.format(v) },
+  { k: "pagamento", t: "Pagamento" },
+  { k: "cidade", t: "Cidade" },
+  { k: "estado", t: "UF" },
+  { k: "status", t: "Etapa" },
+  { k: "data_venda", t: "Data da venda", f: (v, r) => r.flag_data === "inválida" ? '<span class="flag">inválida na base</span>' : esc(v.split("-").reverse().join("/")) + (r.flag_data === "futura" ? ' <span class="flag">(futura)</span>' : "") },
+];
+let ordem = { k: "preco", dir: -1 };
+function desenharTabela(lista) {
+  const l = [...lista].sort((a, b) => (a[ordem.k] > b[ordem.k] ? 1 : a[ordem.k] < b[ordem.k] ? -1 : 0) * ordem.dir);
+  document.getElementById("t-count").textContent = `${l.length} venda${l.length !== 1 ? "s" : ""}`;
+  const t = document.getElementById("t-sales");
+  t.innerHTML = `<thead><tr>${COLS.map(c => `<th class="${c.num ? "num" : ""}" data-k="${c.k}">${c.t}${ordem.k === c.k ? (ordem.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    l.map(r => `<tr>${COLS.map(c => `<td class="${c.num ? "num" : ""}">${c.f ? c.f(r[c.k], r) : esc(r[c.k])}</td>`).join("")}</tr>`).join("") + `</tbody>`;
+  t.querySelectorAll("th").forEach(th => th.addEventListener("click", () => {
+    ordem = { k: th.dataset.k, dir: ordem.k === th.dataset.k ? -ordem.dir : (th.classList.contains("num") ? -1 : 1) };
+    desenharTabela(lista);
+  }));
+}
+
+// ---------- ciclo ----------
+function atualizar() {
+  montarOpcoes();
+  const lista = VENDAS.filter(v => passa(v));
+  const ativos = FILTROS.filter(f => estado[f.key]).length;
+  document.getElementById("reset").disabled = !ativos;
+  document.getElementById("count").textContent = ativos ? `${lista.length} de ${VENDAS.length} vendas` : "";
+  desenharKpis(lista);
+  desenharFamilia(lista);
+  desenharEstado();
+  desenharStatus(lista);
+  desenharTabela(lista);
+  esconderTip();
+}
+
+const inval = VENDAS.filter(v => v.flag_data === "inválida").length;
+const fut = VENDAS.filter(v => v.flag_data === "futura").length;
+document.getElementById("note").innerHTML =
+  `Sobre a base: ${inval} vendas têm data inválida na origem (ex.: 30/02) e ${fut} têm data no futuro, por isso a dashboard não traz série temporal por data de venda e o filtro de ano usa o <b>ano do modelo</b>. Nome do cliente e vendedor foram retirados da base. Fonte: planilha do desafio DIO, colunas sanitizadas.`;
+atualizar();
+</script>
+</body>
+</html>
